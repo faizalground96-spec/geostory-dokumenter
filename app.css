@@ -78,3 +78,7 @@ aside section{scrollbar-gutter:stable}
     .maplibregl-ctrl-attrib, .maplibregl-ctrl-logo { display: none !important; }
     .stage-shadow { box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(148, 163, 184, 0.16); }
   
+#shotStyle,#quickStart{padding:6px 9px;border:1px solid #2d455d;font-size:11px;background:#0a1828;color:#97e6d2;border-radius:7px;font-weight:650;width:100%}
+#shotNote{font-size:11px;color:#98bac9;margin:4px 0;line-height:1.5}
+#cinematic{accent-color:#68dfc3;width:14px;height:14px}
+#draftDialog #quickStart{margin-bottom:8px}
