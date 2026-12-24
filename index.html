@@ -214,6 +214,12 @@ Siap. Edit demo tanpa kunci API atau hubungkan Gemini untuk membuat cerita dari 
             <button id="btnLockCam" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold text-[11px] shrink-0">Kunci Kamera</button>
           </div>
         </div>
+<div class="studio" id="aiEditPanel" style="border:1px solid #b45309;border-radius:12px;padding:10px;background:#171208">
+  <div class="row"><b style="color:#fcd34d">Hasil editan AI adegan ini</b><span id="aiEditCount" style="font-size:10px;color:#fbbf24"></span></div>
+  <div id="aiEditList" style="display:grid;gap:4px;font-size:11px;line-height:1.55;color:#e2e8f0;margin-top:6px"></div>
+  <p style="font-size:10px;color:#a8a29e;margin:6px 0 0">Ilustrasi, kamera, teks, bendera negara, zona, rute, angka, dan penanda yang diatur AI untuk adegan ini. Jumlahnya tidak dibatasi — yang penting tepat.</p>
+</div>
+
 <div class="studio docOnly" id="docPanel">
   <div class="row"><b>Kamera &amp; teks</b><button type="button" id="frameDoc">Pas ke wilayah</button></div>
   <div class="grid3">
@@ -396,7 +402,7 @@ Siap. Edit demo tanpa kunci API atau hubungkan Gemini untuk membuat cerita dari 
   const appRoot='https://faizalground96-spec.github.io/geostory-dokumenter/';
   const sources=[appRoot,'https://cdn.jsdelivr.net/gh/faizalground96-spec/geostory-dokumenter@main/','https://raw.githubusercontent.com/faizalground96-spec/geostory-dokumenter/main/'];
   if(true&&/^https?:$/.test(location.protocol))sources.unshift(new URL('./',location.href).href);
-  const hashes={"app.css": "35e236da4a5dad79f92a8098d71e46ddb3c316ed06b223b9b5ec8994d5a79b3a", "vendor-mp4muxer.js": "cc4d30bd20b9ffe0b15f59cf0de3e1930626ccd46a5146e36e4d619d7fecf63d", "studio.js": "d3de8d58658a1b97aa4ff6755f433c08c5f0bdbe110eafeb7e379370aa4d2769", "app-part-1.txt": "73ffc41f19bd3f1b2371282e3f2c09e04445d3dae0ffa0fdaf51a770b8692a87", "app-part-2.txt": "b639a7ca9a008628ebb8595f1d8e2dcf86f0dbac263dcfba0dc08df3ba5fa136", "app-part-3.txt": "595ef18195e7436a4189a8ba8d664fc5e9a3db58708caca9cde17258563ea5a2", "app-part-4.txt": "d829345199855e1616e164af37b9db68a53bdafb7d69af46c0ca8be7497da417"};
+  const hashes={"app.css": "35e236da4a5dad79f92a8098d71e46ddb3c316ed06b223b9b5ec8994d5a79b3a", "vendor-mp4muxer.js": "cc4d30bd20b9ffe0b15f59cf0de3e1930626ccd46a5146e36e4d619d7fecf63d", "studio.js": "0474a8b07a49dcaf243c6eb2d5e740e26e107a86bad9dabb078a7c28dd69bc01", "app-part-1.txt": "73ffc41f19bd3f1b2371282e3f2c09e04445d3dae0ffa0fdaf51a770b8692a87", "app-part-2.txt": "b639a7ca9a008628ebb8595f1d8e2dcf86f0dbac263dcfba0dc08df3ba5fa136", "app-part-3.txt": "595ef18195e7436a4189a8ba8d664fc5e9a3db58708caca9cde17258563ea5a2", "app-part-4.txt": "d829345199855e1616e164af37b9db68a53bdafb7d69af46c0ca8be7497da417"};
   const note=document.getElementById('gsBoot');
   let done=0;
   async function get(name){

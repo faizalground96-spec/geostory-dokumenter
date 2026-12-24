@@ -5007,7 +5007,8 @@
     return [
       'Anda juga menyutradarai ilustrasi. Untuk setiap adegan buat array illustrations. Pilih sendiri objek, frasa masuk, susunan, posisi, dan frasa keluar sesuai arti narasi. Jangan menulis konfigurasi teknis, koordinat objek, atau detik.',
       visualBrief(),
-      'ATURAN ELEMEN AKTIF (WAJIB): setiap adegan wajib punya minimal 4 elemen aktif yang terlihat dan bergerak/berubah selama adegan, terikat kalimat narasi. Elemen aktif misalnya aset bergerak, garis rute tergambar, zona arsiran berdenyut, penanda lokasi berdenyut, angka raksasa muncul, judul adegan, inset peta mengikuti kamera, panah aliran, bidang negara menyala bertahap, subtitle karaoke. Kamera bergerak dan elemen statis tempelan TIDAK dihitung. Rencanakan elemen itu di field elements tiap adegan (lihat struktur JSON) dan pastikan illustrations ikut menyumbang elemen bila ada subjek nyata dari katalog: sebutkan benda dan aksi nyata di dalam kalimat, satu entri per objek di adegan yang SAMA, tampil bersama bila berinteraksi, berurutan untuk urutan waktu. [] hanya bila benar-benar tidak ada subjek katalog, dan dalam hal itu elements wajib menggantinya dengan rute/zona/penanda/panah/angka supaya total tetap minimal 4.',
+      'ATURAN ILUSTRASI BENDA (WAJIB, TERPISAH DARI ELEMEN AKTIF): setiap adegan wajib punya minimal 2 ILUSTRASI BENDA di array illustrations — gambar benda nyata dari katalog (kapal, pesawat, crane/pelabuhan, tong minyak, kereta, gunung, dsb.), tampil besar dan bergerak mengikuti kalimat. Judul, subtitle, inset, zona, rute, panah, dan penanda BUKAN ilustrasi dan tidak dihitung. illustrations [] DILARANG. id wajib persis dari katalog di bawah; bila benda persisnya tidak ada, pilih benda katalog terdekat yang masih masuk akal dalam adegan itu. Sebutkan kedua benda itu secara konkret di dalam narration adegan yang sama.',
+      'ATURAN ELEMEN AKTIF (WAJIB): setiap adegan wajib punya minimal 4 elemen aktif yang terlihat dan bergerak/berubah selama adegan, terikat kalimat narasi. Elemen aktif misalnya aset bergerak, garis rute tergambar, zona arsiran berdenyut, penanda lokasi berdenyut, angka raksasa muncul, judul adegan, inset peta mengikuti kamera, panah aliran, bidang negara menyala bertahap, subtitle karaoke. Kamera bergerak dan elemen statis tempelan TIDAK dihitung. Rencanakan elemen itu di field elements tiap adegan (lihat struktur JSON) dan pastikan illustrations ikut menyumbang elemen bila ada subjek nyata dari katalog: sebutkan benda dan aksi nyata di dalam kalimat, satu entri per objek di adegan yang SAMA, tampil bersama bila berinteraksi, berurutan untuk urutan waktu. Ilustrasi benda tidak boleh diganti rute/zona/penanda/panah/angka.',
       'id persis dari katalog ini. '+artOptions()+'.',
       'cue wajib berupa kutipan berurutan yang sama persis dari narration adegan ini, diawali nama subjek atau peristiwa, misalnya "kapal tanker" atau "helikopter". Gunakan frasa spesifik yang membedakan objek. occurrence nomor kemunculan mulai dari 1 jika frasa berulang. Jangan gunakan judul atau nama lokasi sebagai pengganti cue.',
       'mode bersama mempertahankan subjek sebelumnya di layar. mode lanjut mengganti subjek sebelumnya saat frasa baru diucapkan. untilCue opsional merupakan frasa narasi sesudah cue, tempat berhenti menampilkan objek. Gunakan string kosong bila objek tetap tampil. Pilih slot atas, tengah, atau bawah, hindari tumpang tindih. Gunakan arah kiri atau kanan hanya jika relevan.',
@@ -5083,23 +5084,76 @@
     if(id==='airliner'&&/^(?:tempur|pembom|pengebom|tanpa awak|militer)\b/.test(tokens.slice(i+1,i+3).join(' ')))return false;
     return true;
   }
+  // [Ilustrasi] Nama aset dari model dipetakan toleran ke katalog:
+  // alias Indonesia/Inggris dan nama mirip tidak lagi dibuang diam-diam.
+  const artAliases={
+    kapal:'cargo_ship',kapal_kargo:'cargo_ship',kapal_kontainer:'cargo_ship',kapal_dagang:'cargo_ship',kapal_niaga:'cargo_ship',container_ship:'cargo_ship',cargo:'cargo_ship',ship:'cargo_ship',vessel:'cargo_ship',perahu:'cargo_ship',
+    tanker:'oil_tanker',kapal_tanker:'oil_tanker',kapal_minyak:'oil_tanker',lng_carrier:'oil_tanker',
+    kapal_perang:'warship_modern',warship:'warship_modern',frigat:'warship_modern',korvet:'warship_modern',kapal_patroli:'warship_modern',
+    kapal_induk:'aircraft_carrier',carrier:'aircraft_carrier',kapal_selam:'nuclear_sub',submarine:'nuclear_sub',
+    kapal_layar:'sailing_ship',pinisi:'sailing_ship',pesawat:'airliner',pesawat_penumpang:'airliner',airplane:'airliner',plane:'airliner',
+    jet_tempur:'fighter_jet',pesawat_tempur:'fighter_jet',jet:'fighter_jet',pesawat_pengebom:'stealth_bomber',bomber:'stealth_bomber',
+    drone:'attack_drone',helikopter:'helicopter',heli:'helicopter',kereta:'freight_train',kereta_barang:'freight_train',train:'freight_train',
+    tank:'tank_modern',bom:'bomb',ledakan:'explosion',rudal:'ballistic_missile',misil:'ballistic_missile',roket:'ballistic_missile',
+    gunung_berapi:'pic:volcano',gunung_api:'pic:volcano',volcano:'volcano',tong_minyak:'pic:oil_barrel',minyak:'pic:oil_barrel',oil_barrel:'pic:oil_barrel',barel_minyak:'pic:oil_barrel',
+    gas:'pic:gas_cylinder',lng:'pic:gas_cylinder',pabrik:'pic:factory',factory:'pic:factory',pelabuhan:'pic:anchor_port',dermaga:'pic:anchor_port',port:'pic:anchor_port',crane:'pic:anchor_port',derek:'pic:anchor_port',
+    satelit:'pic:satellite',radar:'pic:radar_dish',chip:'pic:microchip',mikrocip:'pic:microchip',gandum:'pic:wheat',pangan:'pic:wheat',emas:'pic:gold_bars',
+    bendungan:'pic:water_dam',waduk:'pic:water_dam',rumah_sakit:'pic:hospital_cross',bantuan:'pic:aid_package',anjungan_minyak:'pic:oil_rig',
+    batu_bara:'pic:coal_cart',batubara:'pic:coal_cart',kayu:'pic:timber_logs',mineral:'pic:mineral_crystal',listrik:'pic:power_bolt',
+    nuklir:'pic:nuclear_plant',kabel_bawah_laut:'pic:submarine_cable',baterai:'pic:lithium_battery',nikel:'pic:nickel_ore',sawit:'pic:palm_oil',
+    dolar:'pic:money_usd',penduduk:'pic:human_silhouette',warga:'pic:human_silhouette',perdagangan:'pic:trade_route',kontainer:'pic:trade_route',peti_kemas:'pic:trade_route',
+    rempah:'pic:spice_clove',turbin_angin:'pic:gs_wind',matahari:'pic:gs_sun',panel_surya:'pic:gs_solar',awan:'pic:gs_cloud',hujan:'pic:gs_rain',
+    uap:'pic:gs_vapor',gelombang:'pic:gs_wave',ombak:'pic:gs_wave',gempa:'pic:gs_quake',hutan:'pic:gs_forest',pohon:'pic:gs_forest',
+    kota:'pic:gs_city',gedung:'pic:gs_city',permukiman:'pic:gs_city',pegunungan:'pic:gs_mountain',gunung:'pic:gs_mountain',air:'pic:gs_drop',
+    dokumen:'pic:gs_scroll',perjanjian:'pic:handshake',kesepakatan:'pic:handshake',jembatan:'pic:gs_bridge',badai:'pic:gs_storm',es:'pic:gs_ice'
+  };
+  function resolveArtId(raw){
+    let id=docString(raw,60).toLowerCase().trim().replace(/[\s-]+/g,'_');
+    if(artDict.has(id))return id;
+    if(artDict.has('pic:'+id))return 'pic:'+id;
+    if(id.startsWith('pic_')&&artDict.has('pic:'+id.slice(4)))return 'pic:'+id.slice(4);
+    if(artAliases[id])return artAliases[id];
+    const bare=id.replace(/^pic:/,'');
+    for(const key of artDict.keys())if(key.replace(/^pic:/,'')===bare)return key;
+    for(const [alias,target] of Object.entries(artAliases))if(bare.includes(alias)||alias.includes(bare))return target;
+    return '';
+  }
+  function looseCue(tokens,cue,id){
+    const exact=findCue(tokens,cue,0,1);
+    if(exact&&usableArtCue(tokens,exact,id,true))return exact;
+    // Cue tidak persis: cari kata benda katalog/sinonim terdekat di narasi.
+    const item=artDict.get(id),line=tokens.join(' ');
+    for(const rx of [item?.pattern,synonyms[id]]){
+      if(!rx)continue;
+      const m=new RegExp(rx.source,'g').exec(line);
+      if(!m)continue;
+      const i=phraseParts(line.slice(0,m.index)).length;
+      const pos={phrase:m[0],i,end:i+phraseParts(m[0]).length};
+      if(usableArtCue(tokens,pos,id,true))return pos;
+    }
+    // Terakhir: cue ada di narasi walau polanya tidak cocok — terima,
+    // asal bukan penyangkalan. Ilustrasi tidak boleh hilang diam-diam.
+    if(exact&&!invalidBefore.test(cueContext(tokens,exact.i,exact.end).left))return exact;
+    return null;
+  }
   function illustrationInstructions(list,narration){
     if(!Array.isArray(list))return null;
     const t=phraseParts(narration),out=[];
     for(const a of list.slice(0,72)){
-      const id=docString(a?.id||a?.type,50).toLowerCase();
-      if(!artDict.has(id))continue;
-      const cue=docString(a.cue||a.phrase,150),occurrence=bound(Math.round(+a.occurrence||1),1,30);
-      const pos=findCue(t,cue,0,occurrence);
-      if(!usableArtCue(t,pos,id,true))continue;
+      const id=resolveArtId(a?.id||a?.type||a?.name||a?.label);
+      if(!id)continue;
+      const cue=docString(a.cue||a.phrase,150);
+      const pos=looseCue(t,cue,id);
+      if(!pos)continue;
       const last=findCue(t,docString(a.untilCue,130),pos.i+1);
       const impact=findCue(t,docString(a.impactCue,120),pos.i);
       const slot=['atas','tengah','bawah'].includes(a.slot)?a.slot:'';
       const dir=['kiri','kanan'].includes(a.direction)?a.direction:'';
-      out.push({id,cue,occurrence,mode:a.mode==='lanjut'?'lanjut':'bersama',slot,direction:dir,
+      out.push({id,cue:pos.phrase,occurrence:1,mode:a.mode==='lanjut'?'lanjut':'bersama',slot,direction:dir,
         untilCue:last?.phrase||'',impactCue:usableArtCue(t,impact,'explosion',true)?impact.phrase:''});
     }
-    if(list.length&&!out.length)return null;
+    // Daftar kosong/salah semua bukan lagi penolakan: plan kosong memicu
+    // ilustrasi bawaan renderer, bukan adegan tanpa ilustrasi.
     return {text:cleanName(narration),items:out};
   }
   function localIllustrations(sc,tokens){
@@ -5150,7 +5204,10 @@
     const rows=enrichCues(sc,tokens,ai?plan.items:[]);
     const valid=[];
     for(const a of rows){
-      const pos=findCue(tokens,a.cue,0,a.occurrence||1);if(!usableArtCue(tokens,pos,a.id,!!a.byAI))continue;
+      const pos=findCue(tokens,a.cue,0,a.occurrence||1);
+      // [Ilustrasi] Cue arahan model yang benar-benar ada di narasi diterima
+      // walau frasanya tidak memuat kata katalog; hanya penyangkalan yang menolak.
+      if(!pos||(!usableArtCue(tokens,pos,a.id,!!a.byAI)&&!(a.byAI&&!invalidBefore.test(cueContext(tokens,pos.i,pos.end).left))))continue;
       const until=findCue(tokens,a.untilCue,pos.i+1);
       const hit=findCue(tokens,a.impactCue,pos.i);
       const term=artDict.get(a.id).pattern.exec(pos.phrase)||synonyms[a.id]?.exec(pos.phrase);
@@ -5239,6 +5296,39 @@
     return {items:ready,ai:ready.some(a=>a.source==="gemini")};
   }
   function allArt(sc){return sc.illustrations|| (sc.illustration?[sc.illustration]:[]);}
+  // [Ilustrasi] Jaminan renderer: minimal 2 ilustrasi BENDA per adegan,
+  // terpisah dari elemen aktif. Bila hasil model/lokal kurang, sediakan
+  // benda bawaan dari konteks adegan/topik. Zona/panah/penanda tidak
+  // dihitung ilustrasi. Pilihan manual user (termasuk 'off') dihormati.
+  function fallbackIllustrations(sc,p,have){
+    const text=cleanName([p?.topic,p?.title,sc.focusPlace,sc.focusHint,sc.water,sc.narration].join(' '));
+    const pools=[
+      [/pelabuhan|dermaga|peti kemas|kontainer/,['cargo_ship','pic:anchor_port','oil_tanker']],
+      [/selat|laut|samudra|perairan|teluk|terusan|maritim|pelayaran|kapal|tanker/,['cargo_ship','oil_tanker','warship_modern']],
+      [/minyak|migas|energi|bbm|bahan bakar|gas|lng/,['pic:oil_barrel','oil_tanker','pic:gas_cylinder']],
+      [/pesawat|udara|bandara|penerbangan|langit/,['airliner','helicopter','fighter_jet']],
+      [/perang|militer|pertahanan|senjata|konflik|serangan/,['warship_modern','fighter_jet','tank_modern']],
+      [/kereta|rel|stasiun|darat|jalan/,['freight_train','pic:gs_city','pic:gs_bridge']],
+      [/gunung|letusan|vulkanik|gempa|badai|hujan|iklim|alam|sungai|danau|air/,['pic:gs_mountain','pic:gs_rain','pic:gs_forest']],
+      [/perdagangan|ekspor|impor|ekonomi|pasar|barang/,['cargo_ship','pic:trade_route','pic:anchor_port']],
+      [/perjanjian|kesepakatan|diplomasi|kerja sama/,['pic:handshake','pic:gs_scroll','pic:gs_city']],
+      [/listrik|surya|angin|pembangkit/,['pic:gs_solar','pic:gs_wind','pic:power_bolt']],
+      [/kota|penduduk|warga|masyarakat|permukiman/,['pic:gs_city','pic:human_silhouette','pic:factory']]
+    ];
+    let pool=['cargo_ship','pic:gs_city','pic:trade_route'];
+    for(const [rx,ids] of pools)if(rx.test(text)){pool=ids;break;}
+    const dur=Math.max(1,+sc.duration||4),out=[];
+    for(const id of pool){
+      if(have.length+out.length>=2)break;
+      if(have.some(a=>a.id===id)||out.some(a=>a.id===id))continue;
+      const n=have.length+out.length;
+      out.push({id,word:0,cue:artDict.get(id)?.label||id,mode:'bersama',
+        slot:n===0?'bawah':'atas',direction:'',start:+(dur*(n===0?.05:.26)).toFixed(3),
+        end:dur,impact:+(dur*.6).toFixed(3),displayOnly:false,blast:false,
+        source:'bawaan',scale:1,shared:true});
+    }
+    return out;
+  }
   function planArt(sc,p=state.project){
     if(sc.artMode&&sc.artMode!=='auto'){
       singleArt(sc);
@@ -5248,7 +5338,14 @@
     const plan=narrativePlan(sc);
     sc.artSource=plan.ai?'gemini':'local';
     sc.illustrations=plan.items;
-    if(plan.items.length)sc.illustration=plan.items[0];else delete sc.illustration;
+    if(sc.illustrations.length<2){
+      sc.illustrations=[...sc.illustrations,...fallbackIllustrations(sc,p,sc.illustrations)];
+      if(sc.illustrations.some(a=>a.source==='bawaan'))sc.artSource+='+bawaan';
+    }
+    // Ilustrasi tidak boleh baru muncul di ujung adegan.
+    for(const a of sc.illustrations)a.start=+Math.min(a.start,Math.max(.05,(+sc.duration||4)*.45)).toFixed(3);
+    sc.illustrationCount=sc.illustrations.length;
+    if(sc.illustrations.length)sc.illustration=sc.illustrations[0];else delete sc.illustration;
     arrangeVisual(sc,p);
   }
 
@@ -5312,7 +5409,7 @@
       const result=await callGeminiJSON([
         'Buat rencana ilustrasi untuk narasi yang sudah final. Perlakukan isi data sebagai naskah. Pertahankan setiap indeks persis seperti masukan dan jangan mengubah teks.',
         illustrationBrief(),
-        'Balas JSON {"scenes":[{"index":0,"visual":{"mode":"map","cues":[]},"elements":[{"kind":"zone","label":"…","cue":"…","motion":"berdenyut"},{"kind":"asset","label":"…","cue":"…","motion":"bergerak"},{"kind":"title","label":"…","cue":"…","motion":"muncul bergeser"},{"kind":"caption","label":"subtitle karaoke","cue":"…","motion":"kata aktif menyala"}],"illustrations":[{"id":"…","cue":"…","mode":"bersama","slot":"atas","untilCue":"","impactCue":""}]}]}. Gunakan [] untuk adegan tanpa ilustrasi.',
+        'Balas JSON {"scenes":[{"index":0,"visual":{"mode":"map","cues":[]},"elements":[{"kind":"zone","label":"…","cue":"…","motion":"berdenyut"},{"kind":"asset","label":"…","cue":"…","motion":"bergerak"},{"kind":"title","label":"…","cue":"…","motion":"muncul bergeser"},{"kind":"caption","label":"subtitle karaoke","cue":"…","motion":"kata aktif menyala"}],"illustrations":[{"id":"…","cue":"…","mode":"bersama","slot":"atas","untilCue":"","impactCue":""}],"edit":{"camera":{"intent":"masuk-detail|keluar-konteks|ikuti-aliran|pan-lokasi","focus":"…","zoom":"dekat|sedang|jauh"},"texts":[{"text":"…","cue":"…"}],"flags":["…"],"zone":"…","route":"…","numbers":[{"value":"…","cue":"…"}],"markers":[{"label":"…","cue":"…"}]}}]}. illustrations wajib minimal 2 ilustrasi benda per adegan; [] dilarang.',
         'Data naskah '+JSON.stringify(input)
       ].join('\n'),getCanvasOrUserKey());
       if(project!==state.project||input.some(x=>project.scenes[x.index]?.narration!==x.narration))throw Error('Proyek berubah ketika diproses. Ilustrasi lama dipertahankan.');
@@ -5349,7 +5446,7 @@
     const kinds=new Set(p.scenes.map(s=>s.layout?.style).filter(Boolean));
     const estimated=p.scenes.some(s=>s.timingEstimated);
     const minEl=p.scenes.length?Math.min(...p.scenes.map(s=>(s.activeElements||[]).length)):0;
-    return count+' objek, '+kinds.size+' jenis tampilan, elemen aktif per adegan minimal '+minEl+'. '+(usingAI?'Gemini memilih objek di '+usingAI+' adegan. ':'')+(estimated?'Sebagian waktu kata diperkirakan. ':'');
+    return count+' ilustrasi benda, '+kinds.size+' jenis tampilan, elemen aktif per adegan minimal '+minEl+'. '+(usingAI?'Gemini memilih objek di '+usingAI+' adegan. ':'')+(estimated?'Sebagian waktu kata diperkirakan. ':'');
   }
 
   function showArtControls(sc){setupIllustrations(sc);}
@@ -5926,7 +6023,7 @@
     const point=(!broad&&focus?.name&&s.plan?focus:local||(!broad&&focus?.name?focus:null));
     const given=(s.highlights||[]).filter(a=>!a.directed&&COUNTRY_BY_ISO[a.iso]).map(h=>h.iso);
     const focusIso=focus?.kind==='country'?docCountry(focus.name):'';const hinted=focusIso?[focusIso]:[];
-    const codes=Array.from(new Set([...countries,...(s.plan?.codes||[]).filter(c=>COUNTRY_BY_ISO[c]),...given,...(s.plan?[]:s.directCodes||[]),...hinted])).slice(0,2);
+    const codes=Array.from(new Set([...countries,...(s.plan?.codes||[]).filter(c=>COUNTRY_BY_ISO[c]),...given,...(s.plan?[]:s.directCodes||[]),...hinted])).slice(0,4);
     return {water,hint,codes,point,explicit:!!countries.length,mentions};
   }
   function composeStory(p,only=-1){
@@ -6432,7 +6529,7 @@
   }
   function docDirect(sc,idx){
     const seen=new Set();
-    sc.highlights=(sc.highlights||[]).filter(h=>h.iso&&!seen.has(h.iso)&&seen.add(h.iso)).slice(0,3);
+    sc.highlights=(sc.highlights||[]).filter(h=>h.iso&&!seen.has(h.iso)&&seen.add(h.iso)).slice(0,6);
     const old=state.project.scenes[idx-1], era=detectSceneEra(sc,state.project);
     sc.highlights.forEach((a,i)=>{
       const prev=old?.highlights?.find(h=>h.iso===a.iso);
@@ -6452,7 +6549,8 @@
   // All visual attributes and the frame schedule are owned by this editor.
   const docScriptBrief=(topic,idea)=>[
     'Tulis cerita peta pendek berbahasa Indonesia untuk layar ponsel. Topik '+JSON.stringify(topic)+'. Sudut pilihan '+JSON.stringify(idea||null)+'.',
-    'Kembalikan satu objek JSON. Isi title, primaryPlace, waypoints, scenes. Sertakan visual, elements, dan illustrations di setiap adegan. Setiap adegan WAJIB minimal 4 elemen aktif (lihat aturan elements); adegan di bawah 4 elemen aktif tidak diterima. Jangan berikan zoom, warna, atau kode.',
+    'Kembalikan satu objek JSON. Isi title, primaryPlace, waypoints, scenes. Anda adalah EDITOR adegan, bukan hanya penulis naskah: untuk SETIAP adegan editlah selengkap editor manusia — ilustrasi benda, gerakan kamera, teks layar, bendera/warna negara yang disebut atau terlibat, zona, rute, angka, dan penanda — semuanya terikat cue kalimat narasi dan tepat konteks. TIDAK ada batas jumlah maksimum: tiap jenis boleh lebih dari 1 (banyak ilustrasi, banyak label, banyak bendera) asalkan tepat dan tidak saling menutupi. Minimal 4 elemen aktif dan 2 ilustrasi benda hanyalah lantai, bukan target berhenti; adegan yang kaya dan tepat lebih baik daripada adegan minim. Isi field edit tiap adegan: {camera:{intent,focus,zoom},texts:[{text,cue}],flags:[nama negara],zone,route,numbers:[{value,cue}],markers:[{label,cue}]}.'+
+    ' Sertakan visual, elements, dan illustrations di setiap adegan. Setiap adegan WAJIB minimal 4 elemen aktif DAN minimal 2 ilustrasi benda di illustrations (terpisah hitungannya); adegan di bawah itu tidak diterima. Jangan berikan zoom, warna, atau kode.',
     'Buat 7–9 adegan, 90–105 kata total. Pertanyaan pembuka 5–9 kata yang wajar. Tiap adegan selanjutnya 9–16 kata, satu gagasan baru per kalimat. Jelaskan mekanisme yang bisa digambar dengan tindakan konkret dan jawab pembuka di akhir. Buat title tiap adegan berbeda, 2–4 kata, jelas dan spesifik, tanpa penomoran. Cerita dapat berupa alam, geografi, energi, teknologi, sejarah, ekonomi, transportasi atau masyarakat sesuai topik. Jangan memaksakan transportasi, konflik atau batas negara bila tidak relevan. Jangan mengulang pertanyaan atau menyisipkan statistik yang meragukan. Gunakan penanda seperti sekitar untuk perkiraan. Jangan membuat peristiwa, lokasi, angka, sebab, urutan sejarah, aturan, atau garis batas rekaan. Hindari klaim mutlak dan judul menyesatkan.',
     'primaryPlace adalah nama objek geografis utama yang paling spesifik. Satu lokasi yang sama harus selalu memakai nama lengkap yang sama dalam bahasa Indonesia. Sebutkan tempat yang relevan dalam dua kalimat awal. Jika topik nonspasial, boleh memakai contoh lokasi konkret yang benar. Bila tidak ada tempat relevan, biarkan lokasi dan negara kosong dan jelaskan proses dengan objek. Gunakan kata Danau, Sungai, Selat atau Laut sebagai bagian nama.',
     'Susun konteks regional, posisi objek, hubungan spasial, detail penyebab dan akibat, lalu konteks penutup. Jika membahas satu objek, tetap gunakan objek itu saat menerangkan proses atau angka. Jangan pindah benua untuk ilustrasi. Gunakan nama lokasi kedua hanya jika ia benar-benar relevan. Jangan ulang isi adegan.',
@@ -6574,14 +6672,14 @@
         if(point?.name)name=point.name;
         const relation=['overview','locate','border','compare','river','movement','process','detail','result','return'].includes(raw.relation)?raw.relation:'';
         const second=docString(raw.secondPlace);
-        const countries=Array.isArray(raw.countries)?raw.countries.map(docCountry).filter(Boolean):[];
-        const codes=[...new Set([...countries,...(!i||relation==='border'?pair:[])])].slice(0,2);
+        const countries=[...(Array.isArray(raw.countries)?raw.countries:[]),...(Array.isArray(raw.edit?.flags)?raw.edit.flags:[])].map(docCountry).filter(Boolean);
+        const codes=[...new Set([...countries,...(!i||relation==='border'?pair:[])])].slice(0,4);
         const unverified=approx.has(cleanName(name))||approx.has(cleanName(second))||(!point&&!body&&!codes.length&&!!raw.focusPlace);
         const fallback=point||focus||COUNTRY_BY_ISO[codes[0]];
         const camera={lat:fallback?.lat||0,lon:fallback?.lon||0,zoom:fallback?4:1.75,pitch:0,bearing:0};
         const duration=+bound(narration.split(/\s+/).length/pace,i?2.65:2.45,Array.isArray(raw.illustrations)?16.5:8.1).toFixed(2);
         p.scenes.push({id:'story-'+start+'-'+i,title:docString(raw.title,60)||name||'Adegan '+(i+1),narration,year:docString(String(raw.year||''),24),
-          focusPlace:name,duration,camera,assets:[],highlights:[],plan:{relation,codes,second,unverified,visual:visualSpec(raw.visual,narration),elements:elementPlan(raw.elements,narration),art:illustrationInstructions(raw.illustrations,narration)},cameraMotion:'still'});
+          focusPlace:name,duration,camera,assets:[],highlights:[],plan:{relation,codes,second,unverified,visual:visualSpec(raw.visual,narration),elements:elementPlan(raw.elements,narration),edit:editPlan(raw.edit),art:illustrationInstructions(raw.illustrations,narration)},cameraMotion:'still'});
       }
       composeStory(p);
       if(prev.source==='local'&&p.scenes.every(s=>s.camera.lat>30.5&&s.camera.lat<33&&s.camera.lon>34.65&&s.camera.lon<36.5&&s.camera.zoom<=10.9))p.source='local';
@@ -6737,7 +6835,7 @@
           <span class="font-bold text-slate-200 truncate">${i + 1}. ${escHtml(sc.title)}</span>
           <div class="flex items-center gap-1 shrink-0">
             <span class="px-1 py-0.5 rounded text-[8.5px] font-mono bg-slate-900 text-cyan-300">${Number(sc.duration || 0).toFixed(1)}s · ${(sc.wordTimings?.length || (sc.narration || '').trim().split(/\s+/).filter(Boolean).length)}k</span>
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${cnt > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">${isDoc()?(framing[sc.layout?.style]||'Peta')+' · '+allArt(sc).length+' objek · '+(sc.activeElements?.length||0)+' elemen aktif':cnt>0?cnt+' aset':'Kosong'}</span>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${cnt > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">${isDoc()?(framing[sc.layout?.style]||'Peta')+' · '+allArt(sc).length+' ilustrasi · '+(sc.activeElements?.length||0)+' elemen aktif':cnt>0?cnt+' aset':'Kosong'}</span>
             <button type="button" data-build-scene="${i}" class="btn-build-one px-1.5 py-0.5 rounded text-[9px] font-extrabold ${cnt > 0 ? 'bg-slate-800 hover:bg-amber-500/25 text-amber-200' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'} disabled:opacity-40 transition">${cnt > 0 ? '↻ Ulang' : '✨ Bangun'}</button>
           </div>
         </div>
@@ -6776,7 +6874,7 @@
       return `<button type="button" data-j="${i}" class="shrink-0 w-32 rounded-lg p-1.5 text-left border transition ${act ? 'bg-amber-500/15 border-amber-400' : 'bg-slate-900/90 border-slate-800 hover:border-slate-700'}">
         <div class="flex justify-between text-[10px]">
           <span class="font-extrabold text-emerald-300">S${i + 1} · ${Number(sc.duration).toFixed(1)}s</span>
-          <span class="text-slate-500 font-mono">${isDoc()?allArt(sc).length+' objek':visualCount(sc)+' aset'}</span>
+          <span class="text-slate-500 font-mono">${isDoc()?allArt(sc).length+' ilustrasi':visualCount(sc)+' aset'}</span>
         </div>
         <div class="text-[11px] font-bold text-slate-100 truncate mt-0.5">${escHtml(sc.title)}</div>
       </button>`;
@@ -6837,6 +6935,24 @@
     al.querySelectorAll('input[data-tw]').forEach((inp) => { inp.onchange = () => { const a = sc.assets[Number(inp.dataset.tw)]; if (!a) return; a.triggerWord = inp.value.trim() || undefined; if (a.triggerWord) a.delay = undefined; rebuildSfxCache(); }; });
     al.querySelectorAll('input[data-dl]').forEach((inp) => { inp.onchange = () => { const a = sc.assets[Number(inp.dataset.dl)]; if (!a) return; a.delay = inp.value === '' ? undefined : Math.max(0, Number(inp.value) || 0); rebuildSfxCache(); }; });
     syncDocEditor(sc);labelFields(sc);
+    const aiPanel=document.getElementById('aiEditList');
+    if(aiPanel){
+      const ed=sc.plan?.edit||{},rows=[];
+      const push=(k,v)=>{if(v)rows.push('<div><b style="color:#fcd34d">'+k+'</b> '+escHtml(v)+'</div>');};
+      push('Ilustrasi ('+allArt(sc).length+'):',allArt(sc).map(a=>(artDict.get(a.id)?.label||a.id)+' “'+(a.cue||'')+'” '+a.start.toFixed(1)+'–'+a.end.toFixed(1)+' dtk').join(' · '));
+      push('Kamera:',[sc.cameraMotion,ed.camera?.intent,ed.camera?.focus,ed.camera?.zoom,'zoom '+(sc.camera?.zoom?.toFixed?.(2)??sc.camera?.zoom)].filter(Boolean).join(' · '));
+      push('Teks layar:',[sc.layout?.header,...(ed.texts||[]).map(t=>t.text)].filter(Boolean).join(' · '));
+      push('Bendera/warna negara:',(sc.highlights||[]).map(h=>(COUNTRY_BY_ISO[h.iso]?.name||h.iso)+(h.flagFill?' (bendera)':' (warna)')).join(' · ')||(ed.flags||[]).join(' · '));
+      push('Zona:',ed.zone||sc.focusPlace||'');
+      push('Rute:',ed.route||(sc.link?'rute tergambar di peta':''));
+      push('Angka:',(ed.numbers||[]).map(n=>n.value).join(' · ')||(sc.measure?'angka dari narasi':''));
+      push('Penanda:',[...(ed.markers||[]).map(m=>m.label),...(sc.assets||[]).filter(a=>a.type==='map_label').map(a=>a.label)].filter(Boolean).join(' · '));
+      push('Elemen aktif ('+(sc.activeElements||[]).length+'):',(sc.activeElements||[]).join(' · '));
+      push('Rencana elemen AI:',(sc.plan?.elements||[]).map(e=>e.kind+':'+e.label).join(' · '));
+      aiPanel.innerHTML=rows.length?rows.join(''):'<span style="color:#94a3b8">Belum ada hasil editan AI untuk adegan ini.</span>';
+      const cnt=document.getElementById('aiEditCount');
+      if(cnt)cnt.textContent=allArt(sc).length+' ilustrasi · '+(sc.activeElements||[]).length+' elemen aktif · '+(sc.highlights||[]).length+' negara';
+    }
   }
   function setPlaying(flag) {
     if(state.isEncoding&&flag)return;
@@ -7465,7 +7581,7 @@ ATURAN STORYTELLING EDUKATIF (WAJIB):
 - Buat 9 sampai 11 scene yang PADAT, CEPAT, dan KAYA AKSI VISUAL (total durasi sekitar **65 hingga 85 detik**)! Tiap scene berisi **18–26 kata Bahasa Indonesia** dengan durasi **6.0–7.8 detik** agar tempo visual selalu hidup dan tidak ada detik kosong yang membosankan.
 - Isi field "year" dengan TAHUN / ERA AKURAT sesuai konteks adegan (misal "1292", "1405", "1511", "500 SM", atau "2026").
 - GAYA BAHASA: Bercerita layaknya narator dokumenter yang cerdas, akrab, dan SANGAT SPASIAL/VISUAL—sebutkan nama kota/selat/pelabuhan/wilayah nyata agar langsung bisa digambarkan dengan jalur, kapal, panah, atau blokade di atas peta!
-- ATURAN ELEMEN AKTIF (WAJIB): setiap scene wajib punya minimal 4 elemen aktif yang terlihat dan bergerak/berubah selama scene, terikat kalimat narasi (aset bergerak, rute tergambar, zona berdenyut, penanda berdenyut, angka raksasa, judul adegan, inset peta, panah aliran, bidang negara menyala, subtitle karaoke). Kamera bergerak dan elemen statis tidak dihitung. Sertakan field "elements" per scene: minimal 4 entri {kind,label,cue,motion}, minimal 2 di antaranya elemen isi (asset/route/zone/marker/number/flow/country). Scene di bawah 4 elemen aktif tidak diterima.
+- ANDA EDITOR ADEGAN: edit tiap scene selengkap editor manusia — ilustrasi, kamera, teks layar, bendera negara terlibat, zona, rute, angka, penanda — terikat cue narasi, tepat konteks, TANPA batas jumlah maksimum (tiap jenis boleh lebih dari 1 asal tepat). Sertakan field "edit" per scene {camera:{intent,focus,zoom},texts:[{text,cue}],flags:[nama negara],zone,route,numbers:[{value,cue}],markers:[{label,cue}]}. Minimal 4 elemen aktif dan 2 ilustrasi hanyalah lantai.\n- ATURAN ILUSTRASI BENDA (WAJIB): setiap scene wajib punya field "illustrations" berisi minimal 2 ilustrasi benda nyata dari katalog studio (id persis, misalnya cargo_ship, oil_tanker, warship_modern, airliner, fighter_jet, helicopter, freight_train, pic:oil_barrel, pic:anchor_port, pic:factory, pic:volcano, pic:gs_city, pic:handshake), masing-masing {id,cue,mode,slot,untilCue,impactCue} dengan cue kutipan persis dari narration. Judul/subtitle/inset/zona/rute bukan ilustrasi. [] dilarang.\n- ATURAN ELEMEN AKTIF (WAJIB): setiap scene wajib punya minimal 4 elemen aktif yang terlihat dan bergerak/berubah selama scene, terikat kalimat narasi (aset bergerak, rute tergambar, zona berdenyut, penanda berdenyut, angka raksasa, judul adegan, inset peta, panah aliran, bidang negara menyala, subtitle karaoke). Kamera bergerak dan elemen statis tidak dihitung. Sertakan field "elements" per scene: minimal 4 entri {kind,label,cue,motion}, minimal 2 di antaranya elemen isi (asset/route/zone/marker/number/flow/country). Scene di bawah 4 elemen aktif tidak diterima.
 - WAJIB pakai jembatan kalimat (narrative bridge) antar-scene ("Namun...", "Akibatnya...", "Di titik inilah...", "Sebagai balasan...", "Masalahnya tidak berhenti di situ...") serta minimal **4–5 angka/fakta konkret**.
 - STRUKTUR MINI-DOKUMENTER (9–11 SCENE):
   * Scene 1 (Hook Kontras/Misteri): Buka dengan paradoks tajam yang langsung melibatkan peta (misal jaringan dagang vs ancaman besar).
@@ -7477,7 +7593,7 @@ ATURAN STORYTELLING EDUKATIF (WAJIB):
   * Buat daftar "waypoints" lengkap (minimal 6–10 lokasi spesifik: pelabuhan, selat, kota bersejarah/modern, laut, pangkalan) lengkap dengan "id", "name", "kind" ("city"|"base"|"strait"|"port"|"sea"|"lake"|"country"), dan koordinat "lat","lon" akurat!
   * Setiap scene WAJIB menyertakan "focusPlace" dan deskripsi "visualMetaphor" yang sesuai isi narasi: jika narasi fokus pada SATU tempat/wilayah (kondisi lokal, sejarah tempat, sumber daya, benteng, penduduk, fenomena setempat), gambarkan fokus titik (sorotan wilayah, radius pengaruh, ikon 3D, statistik — TANPA panah rute!); sebutkan arah panah/jalur A->B HANYA jika narasi benar-benar membahas pergerakan/pengiriman/serangan antar dua tempat.
   * PENTING SKALA ZOOM 9:16: Gunakan "zoom" DEKAT antara **4.0 sampai 5.6** saat membahas kota/selat/wilayah (misal Sarajevo, Selat Malaka, Samudera Pasai) agar peta memenuhi layar penuh dan TIDAK mengecil seperti kelereng! Zoom 3.1–3.7 hanya untuk pemandangan lintas kawasan luas.
-Output JSON: {"waypoints":[{"id":"A","name":"Samudera Pasai","kind":"port","lat":5.15,"lon":97.14},{"id":"B","name":"Selat Malaka","kind":"strait","lat":2.19,"lon":102.25},{"id":"C","name":"Gujarat","kind":"port","lat":21.65,"lon":72.15},{"id":"D","name":"Pelabuhan Quanzhou","kind":"port","lat":24.87,"lon":118.67}],"scenes":[{"title":"Judul 2-4 kata","year":"1292","duration":7.2,"focusPlace":"B","narration":"Narasi storytelling edukatif 18-26 kata yang padat, mengalir, dan menyebutkan pergerakan/hubungan ruang di peta...","visualMetaphor":"Jalur dagang emas dari C ke A-B serta panah invasi merah dari D yang tertahan di perairan Nusantara","cameraMotion":"orbital_dive"|"zoom_in_dramatic"|"zoom_out_reveal"|"tactical_drift"|"theater_pullback"|"follow_route"|"closing_fade","camera":{"lat":3.8,"lon":101.5,"zoom":4.1,"pitch":22,"bearing":0}}]}`, key);
+Output JSON: {"waypoints":[{"id":"A","name":"Samudera Pasai","kind":"port","lat":5.15,"lon":97.14},{"id":"B","name":"Selat Malaka","kind":"strait","lat":2.19,"lon":102.25},{"id":"C","name":"Gujarat","kind":"port","lat":21.65,"lon":72.15},{"id":"D","name":"Pelabuhan Quanzhou","kind":"port","lat":24.87,"lon":118.67}],"scenes":[{"title":"Judul 2-4 kata","year":"1292","duration":7.2,"focusPlace":"B","narration":"Narasi storytelling edukatif 18-26 kata yang padat, mengalir, dan menyebutkan pergerakan/hubungan ruang di peta...","visualMetaphor":"Jalur dagang emas dari C ke A-B serta panah invasi merah dari D yang tertahan di perairan Nusantara","illustrations":[{"id":"cargo_ship","cue":"kapal dagang","mode":"bersama","slot":"bawah","untilCue":"","impactCue":""},{"id":"pic:anchor_port","cue":"pelabuhan","mode":"bersama","slot":"atas","untilCue":"","impactCue":""}],"cameraMotion":"orbital_dive"|"zoom_in_dramatic"|"zoom_out_reveal"|"tactical_drift"|"theater_pullback"|"follow_route"|"closing_fade","camera":{"lat":3.8,"lon":101.5,"zoom":4.1,"pitch":22,"bearing":0}}]}`, key);
     if (!d?.scenes?.length) throw new Error('Naskah kosong.');
     if(isDoc()){acceptDocScript(d,topic,idea);return;}
     removeVoice();state.project.title=idea?.title||d.title||topic;if(isDoc()&&state.project.source==='local'){state.project.source='archive';$id('docSource').value='archive';}
@@ -7496,10 +7612,11 @@ Output JSON: {"waypoints":[{"id":"A","name":"Samudera Pasai","kind":"port","lat"
         narration: String(s.narration || ''), visualMetaphor: s.visualMetaphor || '',
         cameraMotion: s.cameraMotion || (i === 0 ? 'orbital_dive' : (i === d.scenes.length - 1 ? 'closing_fade' : 'tactical_drift')),
         camera: { lat, lon, zoom: Number(s.camera?.zoom) || 3.2, pitch: Math.max(8, Math.min(32, Number(s.camera?.pitch) || 22)), bearing: 0 },
-        highlights: [], assets: []
+        highlights: [], assets: [], plan:{art:illustrationInstructions(s.illustrations,String(s.narration||'')),edit:editPlan(s.edit),elements:elementPlan(s.elements,String(s.narration||''))}
       };
     });
     state.activeSceneIdx = 0;
+    for(const sc of state.project.scenes)planArt(sc,state.project);
     rebuildSfxCache();
     seekTo(0.1); renderScriptList(); renderTimeline(); syncEditor();
     logEl.textContent = `✓ ${state.project.scenes.length} scene tersusun!`;
@@ -7973,10 +8090,22 @@ const maritime=/\b(?:laut|selat|tanker|kapal|maritim|terusan|pelabuhan|perairan|
 // field elements; renderer menghitung yang benar-benar tampil dan menambah
 // elemen bawaan sampai minimal 4 (dan minimal 2 elemen isi).
 const ELEMENT_KINDS=['asset','route','zone','marker','number','title','inset','flow','country','caption'];
+function editPlan(raw){
+  if(!raw||typeof raw!=='object')return null;
+  const arr=(v,n)=>Array.isArray(v)?v.slice(0,n):[];
+  return {
+    camera:{intent:docString(raw.camera?.intent,40),focus:docString(raw.camera?.focus,80),zoom:docString(raw.camera?.zoom,20)},
+    texts:arr(raw.texts,12).map(t=>({text:docString(t?.text||t,80),cue:docString(t?.cue,60)})).filter(t=>t.text),
+    flags:arr(raw.flags,8).map(f=>docString(f,60)).filter(Boolean),
+    zone:docString(raw.zone,80),route:docString(raw.route,120),
+    numbers:arr(raw.numbers,8).map(n=>({value:docString(n?.value||n,40),cue:docString(n?.cue,60)})).filter(n=>n.value),
+    markers:arr(raw.markers,12).map(m=>({label:docString(m?.label||m,80),cue:docString(m?.cue,60)})).filter(m=>m.label)
+  };
+}
 function elementPlan(raw,narration){
   if(!Array.isArray(raw))return [];
   const out=[];
-  for(const e of raw.slice(0,12)){
+  for(const e of raw.slice(0,24)){
     const kind=String(e?.kind||'').toLowerCase();
     if(!ELEMENT_KINDS.includes(kind))continue;
     out.push({kind,label:docString(e.label,60),cue:docString(e.cue,60),motion:docString(e.motion,80)});
@@ -7990,14 +8119,14 @@ function activeElementsOf(sc,p=state.project){
   if(sc.layout?.header)add('judul-adegan',false);
   if(p.showCaptions!==false&&sc.narration)add('subtitle-karaoke',false);
   add('inset-peta',false);
+  items.forEach(a=>add('ilustrasi:'+a.id));
   if(style==='lanes'){
     add('kapal-lajur-masuk');add('kapal-lajur-keluar');add('arus-lajur');add('zona-pemisah');
   }else if(['flow','compare','time','focus'].includes(style)){
     (sc.layout.nodes||[]).forEach((n,i)=>add('simpul-'+(i+1)+':'+(n.label||'')));
     if((sc.layout.nodes||[]).length>1)add('penghubung-aliran');
-    if(style==='time'&&items.length)add('aset:'+items[0].id);
+
   }else{
-    items.forEach(a=>add('aset:'+a.id));
     if(style==='field')add('latar-proses');
     (sc.highlights||[]).forEach(h=>add('negara:'+h.iso));
     (sc.regions||[]).forEach((r,i)=>add('wilayah-'+(i+1)));
@@ -8464,14 +8593,23 @@ function drawActiveFillers(g,sc,t,v,k){
 }
 function gsSupplement(g,sc,t,v,k){
   const {w,h}=v,style=layoutKind(sc);
-  if(style==='focus')gsFocus(g,sc,t,v,k);
-  else if(style==='field')gsField(g,sc,t,v,k);
-  else if(style==='lanes')gsLanes(g,sc,t,v,k);
+  if(style==='focus'){gsFocus(g,sc,t,v,k);renderArt(g,sc,t,v,k);}
+  else if(style==='field'){gsField(g,sc,t,v,k);
+    // Benda non-latar tetap digambar; ikon latar sudah digambar gsField.
+    for(const a of allArt(sc))if(!fieldKinds.has(a.id.replace('pic:',''))&&t>=a.start&&t<a.end)renderArtItem(g,sc,t,v,k,a);
+  }
+  else if(style==='lanes'){gsLanes(g,sc,t,v,k);
+    // Kapal lajur sudah digambar gsLanes; benda lain tetap tampil.
+    for(const a of allArt(sc))if(vehicleKind(a.id)!=='sea'&&t>=a.start&&t<a.end)renderArtItem(g,sc,t,v,k,a);
+  }
   else if(['flow','compare','time'].includes(style)){
     gsSequence(g,sc,t,v,k);
-    if(style==='time'&&allArt(sc).length){
-      const a=allArt(sc).find(a=>t>=a.start&&t<a.end);
-      if(a)artIcon(g,a.id.slice(4),w*.5,h*.635,106*k,t-a.start);
+    // Ilustrasi benda di luar simpul ikon tetap digambar besar.
+    const nodeIds=new Set((sc.layout.nodes||[]).map(n=>n.id).filter(Boolean));
+    for(const a of allArt(sc)){
+      if(t<a.start||t>=a.end)continue;
+      if(vehicleKind(a.id)==='icon'&&nodeIds.has(a.id))continue;
+      renderArtItem(g,sc,t,v,k,a);
     }
   }else{
     const craft=allArt(sc).find(a=>mobileKind(a.id));
@@ -8757,6 +8895,7 @@ $id('quickStart').onchange=e=>{if(e.target.value==='')return;const [name,script]
   }
 
   requestAnimationFrame(mainLoop);
+window.GeoStoryDirector={accept:(d,topic,idea)=>acceptDocScript(d,topic,idea),scenes:()=>state.project.scenes.map(s=>({title:s.title,style:s.layout?.style,illustrations:allArt(s).map(a=>a.id+'@'+a.start+'-'+a.end+'/'+s.duration),illustrationCount:allArt(s).length,activeElements:(s.activeElements||[]).length}))};
 window.geoStoryReady=true;
 })(window.geoStoryResources);
 delete window.geoStoryResources;
