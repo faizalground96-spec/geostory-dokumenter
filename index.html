@@ -396,7 +396,7 @@ Siap. Edit demo tanpa kunci API atau hubungkan Gemini untuk membuat cerita dari 
   const appRoot='https://faizalground96-spec.github.io/geostory-dokumenter/';
   const sources=[appRoot,'https://cdn.jsdelivr.net/gh/faizalground96-spec/geostory-dokumenter@main/','https://raw.githubusercontent.com/faizalground96-spec/geostory-dokumenter/main/'];
   if(true&&/^https?:$/.test(location.protocol))sources.unshift(new URL('./',location.href).href);
-  const hashes={"app.css": "35e236da4a5dad79f92a8098d71e46ddb3c316ed06b223b9b5ec8994d5a79b3a", "vendor-mp4muxer.js": "cc4d30bd20b9ffe0b15f59cf0de3e1930626ccd46a5146e36e4d619d7fecf63d", "studio.js": "55c312230b40bd4758c7e16807ea0b8ad1606e44bab53a072ea161100c4d0363", "app-part-1.txt": "73ffc41f19bd3f1b2371282e3f2c09e04445d3dae0ffa0fdaf51a770b8692a87", "app-part-2.txt": "b639a7ca9a008628ebb8595f1d8e2dcf86f0dbac263dcfba0dc08df3ba5fa136", "app-part-3.txt": "595ef18195e7436a4189a8ba8d664fc5e9a3db58708caca9cde17258563ea5a2", "app-part-4.txt": "d829345199855e1616e164af37b9db68a53bdafb7d69af46c0ca8be7497da417"};
+  const hashes={"app.css": "35e236da4a5dad79f92a8098d71e46ddb3c316ed06b223b9b5ec8994d5a79b3a", "vendor-mp4muxer.js": "cc4d30bd20b9ffe0b15f59cf0de3e1930626ccd46a5146e36e4d619d7fecf63d", "studio.js": "d3de8d58658a1b97aa4ff6755f433c08c5f0bdbe110eafeb7e379370aa4d2769", "app-part-1.txt": "73ffc41f19bd3f1b2371282e3f2c09e04445d3dae0ffa0fdaf51a770b8692a87", "app-part-2.txt": "b639a7ca9a008628ebb8595f1d8e2dcf86f0dbac263dcfba0dc08df3ba5fa136", "app-part-3.txt": "595ef18195e7436a4189a8ba8d664fc5e9a3db58708caca9cde17258563ea5a2", "app-part-4.txt": "d829345199855e1616e164af37b9db68a53bdafb7d69af46c0ca8be7497da417"};
   const note=document.getElementById('gsBoot');
   let done=0;
   async function get(name){

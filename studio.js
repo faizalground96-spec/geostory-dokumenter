@@ -1642,6 +1642,7 @@
     if(!allArt(sc).some(a=>['sea','air','ground','event'].includes(artDict.get(a.id)?.group)))drawConnection(ctx,sc,t,v,k);
     renderArt(ctx,sc,t,v,k);
     }
+    drawActiveFillers(ctx,sc,t,v,k);
     if(!['focus','flow','compare','time','lanes','field'].includes(diagram)){
     for(const f of flags)if(f[0].x>k*6&&f[0].x<w-k*6&&f[0].y>k*62&&f[0].y<h*.725)docFlag(ctx,...f);
     for(const a of sc.assets||[]){
@@ -5006,7 +5007,7 @@
     return [
       'Anda juga menyutradarai ilustrasi. Untuk setiap adegan buat array illustrations. Pilih sendiri objek, frasa masuk, susunan, posisi, dan frasa keluar sesuai arti narasi. Jangan menulis konfigurasi teknis, koordinat objek, atau detik.',
       visualBrief(),
-      'Gunakan [] hanya jika tidak ada subjek nyata dari katalog. Sebutkan benda dan aksi yang nyata di dalam kalimat. Bila narasi memuat beberapa objek atau kejadian, buat satu entri per objek di adegan yang SAMA. Tampilkan bersama jika saling berinteraksi, tampilkan berurutan untuk urutan waktu. Jangan memenuhi kuota jumlah objek.',
+      'ATURAN ELEMEN AKTIF (WAJIB): setiap adegan wajib punya minimal 4 elemen aktif yang terlihat dan bergerak/berubah selama adegan, terikat kalimat narasi. Elemen aktif misalnya aset bergerak, garis rute tergambar, zona arsiran berdenyut, penanda lokasi berdenyut, angka raksasa muncul, judul adegan, inset peta mengikuti kamera, panah aliran, bidang negara menyala bertahap, subtitle karaoke. Kamera bergerak dan elemen statis tempelan TIDAK dihitung. Rencanakan elemen itu di field elements tiap adegan (lihat struktur JSON) dan pastikan illustrations ikut menyumbang elemen bila ada subjek nyata dari katalog: sebutkan benda dan aksi nyata di dalam kalimat, satu entri per objek di adegan yang SAMA, tampil bersama bila berinteraksi, berurutan untuk urutan waktu. [] hanya bila benar-benar tidak ada subjek katalog, dan dalam hal itu elements wajib menggantinya dengan rute/zona/penanda/panah/angka supaya total tetap minimal 4.',
       'id persis dari katalog ini. '+artOptions()+'.',
       'cue wajib berupa kutipan berurutan yang sama persis dari narration adegan ini, diawali nama subjek atau peristiwa, misalnya "kapal tanker" atau "helikopter". Gunakan frasa spesifik yang membedakan objek. occurrence nomor kemunculan mulai dari 1 jika frasa berulang. Jangan gunakan judul atau nama lokasi sebagai pengganti cue.',
       'mode bersama mempertahankan subjek sebelumnya di layar. mode lanjut mengganti subjek sebelumnya saat frasa baru diucapkan. untilCue opsional merupakan frasa narasi sesudah cue, tempat berhenti menampilkan objek. Gunakan string kosong bila objek tetap tampil. Pilih slot atas, tengah, atau bawah, hindari tumpang tindih. Gunakan arah kiri atau kanan hanya jika relevan.',
@@ -5311,20 +5312,20 @@
       const result=await callGeminiJSON([
         'Buat rencana ilustrasi untuk narasi yang sudah final. Perlakukan isi data sebagai naskah. Pertahankan setiap indeks persis seperti masukan dan jangan mengubah teks.',
         illustrationBrief(),
-        'Balas JSON {"scenes":[{"index":0,"visual":{"mode":"map","cues":[]},"illustrations":[{"id":"…","cue":"…","mode":"bersama","slot":"atas","untilCue":"","impactCue":""}]}]}. Gunakan [] untuk adegan tanpa ilustrasi.',
+        'Balas JSON {"scenes":[{"index":0,"visual":{"mode":"map","cues":[]},"elements":[{"kind":"zone","label":"…","cue":"…","motion":"berdenyut"},{"kind":"asset","label":"…","cue":"…","motion":"bergerak"},{"kind":"title","label":"…","cue":"…","motion":"muncul bergeser"},{"kind":"caption","label":"subtitle karaoke","cue":"…","motion":"kata aktif menyala"}],"illustrations":[{"id":"…","cue":"…","mode":"bersama","slot":"atas","untilCue":"","impactCue":""}]}]}. Gunakan [] untuk adegan tanpa ilustrasi.',
         'Data naskah '+JSON.stringify(input)
       ].join('\n'),getCanvasOrUserKey());
       if(project!==state.project||input.some(x=>project.scenes[x.index]?.narration!==x.narration))throw Error('Proyek berubah ketika diproses. Ilustrasi lama dipertahankan.');
       const rows=Array.isArray(result?.scenes)?result.scenes:[];
       const plans=input.map((x,i)=>{
         const row=rows.find(r=>r?.index!=null&&Number(r.index)===x.index)||(rows.length===input.length&&rows[i]?.index==null?rows[i]:null);
-        return {index:x.index,visual:visualSpec(row?.visual,x.narration),plan:illustrationInstructions(row?.illustrations,x.narration)};
+        return {index:x.index,visual:visualSpec(row?.visual,x.narration),elements:elementPlan(row?.elements,x.narration),plan:illustrationInstructions(row?.illustrations,x.narration)};
       }).filter(x=>x.plan);
       if(!plans.length)throw Error('Gemini tidak memberi frasa yang cocok. Ilustrasi sebelumnya tetap ada.');
       const before=structuredClone(project.scenes);
-      const next=plans.map(({index,plan,visual})=>{
+      const next=plans.map(({index,plan,visual,elements})=>{
         const copy=structuredClone(project.scenes[index]);
-        (copy.plan??={}).art=plan;copy.plan.visual=visual;delete copy.artMode;delete copy.artScale;delete copy.artDelay;
+        (copy.plan??={}).art=plan;copy.plan.visual=visual;copy.plan.elements=elements;delete copy.artMode;delete copy.artScale;delete copy.artDelay;
         planArt(copy);return {index,copy};
       });
       priorShots={project,rows:project.scenes,before};
@@ -5347,7 +5348,8 @@
     const count=p.scenes.reduce((n,s)=>n+allArt(s).length,0),usingAI=p.scenes.filter(s=>s.artSource==='gemini').length;
     const kinds=new Set(p.scenes.map(s=>s.layout?.style).filter(Boolean));
     const estimated=p.scenes.some(s=>s.timingEstimated);
-    return count+' objek, '+kinds.size+' jenis tampilan. '+(usingAI?'Gemini memilih objek di '+usingAI+' adegan. ':'')+(estimated?'Sebagian waktu kata diperkirakan. ':'');
+    const minEl=p.scenes.length?Math.min(...p.scenes.map(s=>(s.activeElements||[]).length)):0;
+    return count+' objek, '+kinds.size+' jenis tampilan, elemen aktif per adegan minimal '+minEl+'. '+(usingAI?'Gemini memilih objek di '+usingAI+' adegan. ':'')+(estimated?'Sebagian waktu kata diperkirakan. ':'');
   }
 
   function showArtControls(sc){setupIllustrations(sc);}
@@ -6450,7 +6452,7 @@
   // All visual attributes and the frame schedule are owned by this editor.
   const docScriptBrief=(topic,idea)=>[
     'Tulis cerita peta pendek berbahasa Indonesia untuk layar ponsel. Topik '+JSON.stringify(topic)+'. Sudut pilihan '+JSON.stringify(idea||null)+'.',
-    'Kembalikan satu objek JSON. Isi title, primaryPlace, waypoints, scenes. Sertakan visual dan illustrations di setiap adegan. Jangan berikan zoom, warna, judul layar atau kode.',
+    'Kembalikan satu objek JSON. Isi title, primaryPlace, waypoints, scenes. Sertakan visual, elements, dan illustrations di setiap adegan. Setiap adegan WAJIB minimal 4 elemen aktif (lihat aturan elements); adegan di bawah 4 elemen aktif tidak diterima. Jangan berikan zoom, warna, atau kode.',
     'Buat 7–9 adegan, 90–105 kata total. Pertanyaan pembuka 5–9 kata yang wajar. Tiap adegan selanjutnya 9–16 kata, satu gagasan baru per kalimat. Jelaskan mekanisme yang bisa digambar dengan tindakan konkret dan jawab pembuka di akhir. Buat title tiap adegan berbeda, 2–4 kata, jelas dan spesifik, tanpa penomoran. Cerita dapat berupa alam, geografi, energi, teknologi, sejarah, ekonomi, transportasi atau masyarakat sesuai topik. Jangan memaksakan transportasi, konflik atau batas negara bila tidak relevan. Jangan mengulang pertanyaan atau menyisipkan statistik yang meragukan. Gunakan penanda seperti sekitar untuk perkiraan. Jangan membuat peristiwa, lokasi, angka, sebab, urutan sejarah, aturan, atau garis batas rekaan. Hindari klaim mutlak dan judul menyesatkan.',
     'primaryPlace adalah nama objek geografis utama yang paling spesifik. Satu lokasi yang sama harus selalu memakai nama lengkap yang sama dalam bahasa Indonesia. Sebutkan tempat yang relevan dalam dua kalimat awal. Jika topik nonspasial, boleh memakai contoh lokasi konkret yang benar. Bila tidak ada tempat relevan, biarkan lokasi dan negara kosong dan jelaskan proses dengan objek. Gunakan kata Danau, Sungai, Selat atau Laut sebagai bagian nama.',
     'Susun konteks regional, posisi objek, hubungan spasial, detail penyebab dan akibat, lalu konteks penutup. Jika membahas satu objek, tetap gunakan objek itu saat menerangkan proses atau angka. Jangan pindah benua untuk ilustrasi. Gunakan nama lokasi kedua hanya jika ia benar-benar relevan. Jangan ulang isi adegan.',
@@ -6458,7 +6460,7 @@
     'relation harus salah satu dari overview, locate, border, compare, river, movement, process, detail, result, return. Untuk movement isi focusPlace sebagai asal dan secondPlace tujuan yang juga disebut dalam narasi. Untuk compare isi dua tempat. Angka hanya dalam narasi. Tulis angka beserta satuan yang mudah diucapkan dan tandai perkiraan sebagai perkiraan.',
     'Jangan pakai year kecuali tahun itu diucapkan persis pada narasi. Gunakan angka desimal dengan unit di narasi. Untuk tema sejarah gunakan kapal layar bila sesuai zaman. Pilih 2–4 jenis komposisi yang berguna untuk menjelaskan cerita. Pertahankan fokus lokasi saat beralih ke detail.',
     illustrationBrief(),
-    'Struktur JSON {"title":"…","primaryPlace":"…","waypoints":[{"name":"…","kind":"city|lake|river|strait|port|island|region|sea","lat":null,"lon":null}],"scenes":[{"title":"2–4 kata","narration":"…","year":"","focusPlace":"…","secondPlace":"","relation":"locate","countries":[],"visual":{"mode":"map","cues":[]},"illustrations":[{"id":"…","cue":"…","mode":"bersama","slot":"atas","untilCue":"","impactCue":""}]}]}'
+    'Struktur JSON {"title":"…","primaryPlace":"…","waypoints":[{"name":"…","kind":"city|lake|river|strait|port|island|region|sea","lat":null,"lon":null}],"scenes":[{"title":"2–4 kata","narration":"…","year":"","focusPlace":"…","secondPlace":"","relation":"locate","countries":[],"visual":{"mode":"map","cues":[]},"elements":[{"kind":"zone","label":"…","cue":"…","motion":"berdenyut"},{"kind":"asset","label":"…","cue":"…","motion":"bergerak"},{"kind":"title","label":"…","cue":"…","motion":"muncul bergeser"},{"kind":"caption","label":"subtitle karaoke","cue":"…","motion":"kata aktif menyala"}],"illustrations":[{"id":"…","cue":"…","mode":"bersama","slot":"atas","untilCue":"","impactCue":""}]}]}'
   ].join('\n');
   const docString=(v,n=100)=>typeof v==='string'?v.replace(/[\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,n):'';
   function docCountry(name){
@@ -6579,7 +6581,7 @@
         const camera={lat:fallback?.lat||0,lon:fallback?.lon||0,zoom:fallback?4:1.75,pitch:0,bearing:0};
         const duration=+bound(narration.split(/\s+/).length/pace,i?2.65:2.45,Array.isArray(raw.illustrations)?16.5:8.1).toFixed(2);
         p.scenes.push({id:'story-'+start+'-'+i,title:docString(raw.title,60)||name||'Adegan '+(i+1),narration,year:docString(String(raw.year||''),24),
-          focusPlace:name,duration,camera,assets:[],highlights:[],plan:{relation,codes,second,unverified,visual:visualSpec(raw.visual,narration),art:illustrationInstructions(raw.illustrations,narration)},cameraMotion:'still'});
+          focusPlace:name,duration,camera,assets:[],highlights:[],plan:{relation,codes,second,unverified,visual:visualSpec(raw.visual,narration),elements:elementPlan(raw.elements,narration),art:illustrationInstructions(raw.illustrations,narration)},cameraMotion:'still'});
       }
       composeStory(p);
       if(prev.source==='local'&&p.scenes.every(s=>s.camera.lat>30.5&&s.camera.lat<33&&s.camera.lon>34.65&&s.camera.lon<36.5&&s.camera.zoom<=10.9))p.source='local';
@@ -6735,7 +6737,7 @@
           <span class="font-bold text-slate-200 truncate">${i + 1}. ${escHtml(sc.title)}</span>
           <div class="flex items-center gap-1 shrink-0">
             <span class="px-1 py-0.5 rounded text-[8.5px] font-mono bg-slate-900 text-cyan-300">${Number(sc.duration || 0).toFixed(1)}s · ${(sc.wordTimings?.length || (sc.narration || '').trim().split(/\s+/).filter(Boolean).length)}k</span>
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${cnt > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">${isDoc()?(framing[sc.layout?.style]||'Peta')+' · '+allArt(sc).length+' objek':cnt>0?cnt+' aset':'Kosong'}</span>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${cnt > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">${isDoc()?(framing[sc.layout?.style]||'Peta')+' · '+allArt(sc).length+' objek · '+(sc.activeElements?.length||0)+' elemen aktif':cnt>0?cnt+' aset':'Kosong'}</span>
             <button type="button" data-build-scene="${i}" class="btn-build-one px-1.5 py-0.5 rounded text-[9px] font-extrabold ${cnt > 0 ? 'bg-slate-800 hover:bg-amber-500/25 text-amber-200' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'} disabled:opacity-40 transition">${cnt > 0 ? '↻ Ulang' : '✨ Bangun'}</button>
           </div>
         </div>
@@ -7463,6 +7465,7 @@ ATURAN STORYTELLING EDUKATIF (WAJIB):
 - Buat 9 sampai 11 scene yang PADAT, CEPAT, dan KAYA AKSI VISUAL (total durasi sekitar **65 hingga 85 detik**)! Tiap scene berisi **18–26 kata Bahasa Indonesia** dengan durasi **6.0–7.8 detik** agar tempo visual selalu hidup dan tidak ada detik kosong yang membosankan.
 - Isi field "year" dengan TAHUN / ERA AKURAT sesuai konteks adegan (misal "1292", "1405", "1511", "500 SM", atau "2026").
 - GAYA BAHASA: Bercerita layaknya narator dokumenter yang cerdas, akrab, dan SANGAT SPASIAL/VISUAL—sebutkan nama kota/selat/pelabuhan/wilayah nyata agar langsung bisa digambarkan dengan jalur, kapal, panah, atau blokade di atas peta!
+- ATURAN ELEMEN AKTIF (WAJIB): setiap scene wajib punya minimal 4 elemen aktif yang terlihat dan bergerak/berubah selama scene, terikat kalimat narasi (aset bergerak, rute tergambar, zona berdenyut, penanda berdenyut, angka raksasa, judul adegan, inset peta, panah aliran, bidang negara menyala, subtitle karaoke). Kamera bergerak dan elemen statis tidak dihitung. Sertakan field "elements" per scene: minimal 4 entri {kind,label,cue,motion}, minimal 2 di antaranya elemen isi (asset/route/zone/marker/number/flow/country). Scene di bawah 4 elemen aktif tidak diterima.
 - WAJIB pakai jembatan kalimat (narrative bridge) antar-scene ("Namun...", "Akibatnya...", "Di titik inilah...", "Sebagai balasan...", "Masalahnya tidak berhenti di situ...") serta minimal **4–5 angka/fakta konkret**.
 - STRUKTUR MINI-DOKUMENTER (9–11 SCENE):
   * Scene 1 (Hook Kontras/Misteri): Buka dengan paradoks tajam yang langsung melibatkan peta (misal jaringan dagang vs ancaman besar).
@@ -7930,6 +7933,7 @@ function visualBrief(){
    'Rencanakan satu komposisi visual tiap adegan. Tulis visual berisi mode dan cues. Variasikan jauh/dekat dan makna gambar sesuai cerita. Gunakan peta untuk orientasi, lalu tunjukkan cara kerja, perubahan, dan hasil dengan gambar.',
    'mode focus untuk konsep abstrak atau subjek di luar katalog, map untuk letak, border untuk batas darat, motion untuk obyek beraksi, route untuk perjalanan dari tempat A ke B, lanes hanya untuk pembagian jalur pelayaran yang dibahas, flow untuk tahapan atau rantai sebab-akibat, compare untuk membandingkan, time untuk perubahan tahun, data untuk besaran yang diucapkan.',
    'cues berisi 2–3 kutipan pendek dari narration, urut, tiap kutipan 1–4 kata tanpa tambahan. Untuk flow ambil tahapan, compare ambil pasangan, route ambil nama asal dan tujuan, time ambil tahun yang disebut, data ambil angka dan satuan. Untuk focus ambil satu atau dua frasa bermakna, misalnya istilah yang sedang dijelaskan atau perubahan utama yang diucapkan. Jangan menyalin kata sambung. Untuk mode lain boleh []. Jangan mengarang isi yang tidak diucapkan.',
+   'elements wajib berisi minimal 4 elemen aktif per adegan, masing-masing {kind,label,cue,motion}: kind salah satu dari asset, route, zone, marker, number, title, inset, flow, country, caption; label nama elemennya; cue kutipan persis 1-4 kata dari narration saat elemen itu muncul/bergerak; motion gerakan singkatnya, misalnya bergerak menyusuri rute, berdenyut, tergambar mengikuti aliran, menyala bertahap, muncul membesar. Minimal 2 dari 4 elemen itu harus elemen isi (asset/route/zone/marker/number/flow/country), bukan hanya judul, inset, dan subtitle. Adegan dengan kurang dari 4 elemen aktif tidak diterima.',
    'visual dan illustrations saling melengkapi. Tetap pilih setiap benda dari katalog yang terlihat, meskipun muncul lagi dari adegan sebelumnya. Sebutkan nama benda konkret dalam narasi. Dalam satu kejadian, pertahankan benda yang berinteraksi bersama sampai akhir. Benda utama disebut sejak awal kalimat. Jangan memasukkan obyek yang sekadar kiasan, disangkal, atau belum terjadi.'
   ].join('\n');
 }
@@ -7962,6 +7966,69 @@ function enrichCues(sc,tokens,items){
 }
 const laneTerms=/\b(?:jalur (?:masuk|keluar|terpisah|berlawanan|searah)|pemisah(?:an)? (?:jalur|lalu lintas)|zona pemisah|dua jalur|kedua arah|jalur dua arah|pembagian jalur)\b/;
 const maritime=/\b(?:laut|selat|tanker|kapal|maritim|terusan|pelabuhan|perairan|pelayaran|pesisir|samudra|teluk)\b/;
+
+// [ElemenAktif] Aturan user 24 Des 2026: setiap adegan wajib minimal 4
+// elemen aktif (terlihat + bergerak/berubah, terikat narasi). Kamera dan
+// elemen statis tidak dihitung. Prompt mewajibkan model merencanakannya di
+// field elements; renderer menghitung yang benar-benar tampil dan menambah
+// elemen bawaan sampai minimal 4 (dan minimal 2 elemen isi).
+const ELEMENT_KINDS=['asset','route','zone','marker','number','title','inset','flow','country','caption'];
+function elementPlan(raw,narration){
+  if(!Array.isArray(raw))return [];
+  const out=[];
+  for(const e of raw.slice(0,12)){
+    const kind=String(e?.kind||'').toLowerCase();
+    if(!ELEMENT_KINDS.includes(kind))continue;
+    out.push({kind,label:docString(e.label,60),cue:docString(e.cue,60),motion:docString(e.motion,80)});
+  }
+  return out;
+}
+function activeElementsOf(sc,p=state.project){
+  const list=[],content=[];
+  const add=(name,isContent=true)=>{list.push(name);if(isContent)content.push(name);};
+  const style=sc.layout?.style||'map',items=allArt(sc);
+  if(sc.layout?.header)add('judul-adegan',false);
+  if(p.showCaptions!==false&&sc.narration)add('subtitle-karaoke',false);
+  add('inset-peta',false);
+  if(style==='lanes'){
+    add('kapal-lajur-masuk');add('kapal-lajur-keluar');add('arus-lajur');add('zona-pemisah');
+  }else if(['flow','compare','time','focus'].includes(style)){
+    (sc.layout.nodes||[]).forEach((n,i)=>add('simpul-'+(i+1)+':'+(n.label||'')));
+    if((sc.layout.nodes||[]).length>1)add('penghubung-aliran');
+    if(style==='time'&&items.length)add('aset:'+items[0].id);
+  }else{
+    items.forEach(a=>add('aset:'+a.id));
+    if(style==='field')add('latar-proses');
+    (sc.highlights||[]).forEach(h=>add('negara:'+h.iso));
+    (sc.regions||[]).forEach((r,i)=>add('wilayah-'+(i+1)));
+    if(sc.link?.length===2)add('rute-tergambar');
+    if(sc.showEdge)add('garis-batas-menyala');
+    if(sc.effect)add('efek-air:'+sc.effect);
+    if(sc.measure&&!sc.noMeasure)add('angka-raksasa');
+    (sc.assets||[]).filter(a=>a.type==='map_label').forEach(a=>add('penanda:'+(a.label||'')));
+    if(sc.pie&&(sc.regions||[]).length>1)add('diagram-lingkaran');
+  }
+  return {list,content};
+}
+function ensureActiveElements(sc,p=state.project){
+  if(!sc||!sc.layout)return;
+  const {list,content}=activeElementsOf(sc,p);
+  const wet=!!sc.layout.wet||itemsWet(sc);
+  const pool=wet?['rute-arc','zona-berdenyut','penanda-berdenyut','panah-aliran']
+                :['penanda-berdenyut','zona-berdenyut','panah-aliran','rute-arc'];
+  const have=new Set(list),fillers=[];
+  let total=list.length,isi=content.length;
+  for(const kind of pool){
+    if(total>=4&&isi>=2)break;
+    if(kind==='rute-arc'&&have.has('rute-tergambar'))continue;
+    if(kind==='penanda-berdenyut'&&list.some(x=>x.startsWith('penanda:')))continue;
+    fillers.push(kind);list.push(kind);content.push(kind);total++;isi++;
+  }
+  sc.activeFillers=fillers;
+  sc.activeElements=list;
+  sc.activeContent=content;
+}
+function itemsWet(sc){return allArt(sc).some(a=>vehicleKind(a.id)==='sea');}
 function arrangeVisual(sc,p=state.project){
   if(!sc||!p)return;
   const text=cleanName(sc.narration),items=allArt(sc),tokens=phraseParts(sc.narration);
@@ -8037,6 +8104,7 @@ function arrangeVisual(sc,p=state.project){
   if(!idx&&place&&cleanName(header)===cleanName(p.title)&&header.length>42)header=place;
   const unlocated=!!sc.checkPosition&&!sc.focusHint&&!sc.water&&!sc.link&&!sc.regions?.length&&!sc.highlights?.length&&!sc.assets?.length&&!sc.cameraPinned;
   sc.layout={style,nodes,unlocated,wet:!!wet,escort,place,header,via:spec?'Gemini':'lokal',seaStory};
+  ensureActiveElements(sc,p);
 }
 function autoLayout(p){
   if(p?.look!=='doc')return;
@@ -8183,6 +8251,7 @@ function gsFrame(g,sc,p,i,t,w,h,k){
     g.globalAlpha=1;
   }
   if(schematic)gsType(g,style==='route'||style==='lanes'?'Skema ilustratif   ·   Tidak berskala':'Ilustrasi',margin,h*.916,15*k,'#d5e5e9',w*.8,false,'left',600);
+  gsInset(g,sc,t,w,h,k);
   g.restore();
 }
 function filmCaptions(g,sc,p,t,w,h,k){
@@ -8330,6 +8399,68 @@ function gsLanes(g,sc,t,v,k){
   if(divide)gsType(g,'Zona pemisah',w*.5,h*(vertical?.614:.69),30*k,gsGold,w*.72,true);
   else for(let i=0;i<2;i++)gsType(g,labels[i],w*(i?.72:.28),h*(vertical?.619:.693),25*k,i?gsGold:gsMint,w*.42);
   g.restore();
+}
+
+function gsInset(g,sc,t,w,h,k){
+  // Inset peta kecil kiri bawah: titik posisi kamera berdenyut di peta dunia mini.
+  const vertical=h>w,bw=(vertical?104:118)*k,bh=bw*.62,x=(vertical?w*.064:w*.052),y=h-bh-(vertical?h*.085:h*.11);
+  g.save();
+  g.globalAlpha=.92;g.fillStyle='#04182add';g.strokeStyle='#ffffffcc';g.lineWidth=1.6*k;
+  g.beginPath();g.rect(x,y,bw,bh);g.fill();g.stroke();
+  g.save();g.beginPath();g.rect(x,y,bw,bh);g.clip();
+  g.strokeStyle='#7fd4d955';g.lineWidth=k;
+  for(let i=1;i<4;i++){g.beginPath();g.moveTo(x+bw*i/4,y);g.lineTo(x+bw*i/4,y+bh);g.stroke();g.beginPath();g.moveTo(x,y+bh*i/4);g.lineTo(x+bw,y+bh*i/4);g.stroke();}
+  const lon=bound(sc.camera?.lon??0,-180,180),lat=bound(sc.camera?.lat??0,-70,80);
+  const px=x+bw*(lon+180)/360,py=y+bh*(80-lat)/150;
+  const pulse=(t*.7)%1;
+  g.beginPath();g.arc(px,py,(4+13*pulse)*k,0,2*Math.PI);g.strokeStyle='rgba(255,90,80,'+(0.85*(1-pulse))+')';g.lineWidth=2*k;g.stroke();
+  g.beginPath();g.arc(px,py,3.6*k,0,2*Math.PI);g.fillStyle='#ff5a50';g.fill();g.strokeStyle='#fff';g.lineWidth=1.2*k;g.stroke();
+  g.restore();g.restore();
+}
+function drawActiveFillers(g,sc,t,v,k){
+  const {w,h}=v;
+  if(!enhanced(sc))gsInset(g,sc,t,w,h,k);
+  const fillers=sc.activeFillers||[];
+  fillers.forEach((kind,i)=>{
+    const start=.3+i*.35,f=easeGeo((t-start)/.45);
+    if(f<=0)return;
+    g.save();g.globalAlpha=f;
+    if(kind==='zona-berdenyut'){
+      const cx=w*.5,cy=h*.44;
+      for(let r=0;r<2;r++){
+        const ph=((t*.45)+r*.5)%1;
+        g.beginPath();g.ellipse(cx,cy,(46+120*ph)*k,(30+78*ph)*k,0,0,2*Math.PI);
+        g.strokeStyle='rgba(255,96,84,'+(0.75*(1-ph))+')';g.lineWidth=3*k;g.stroke();
+      }
+      g.beginPath();g.ellipse(cx,cy,46*k,30*k,0,0,2*Math.PI);
+      g.fillStyle='rgba(235,60,50,.16)';g.fill();g.strokeStyle='rgba(255,120,105,.8)';g.lineWidth=1.6*k;g.stroke();
+    }else if(kind==='penanda-berdenyut'){
+      const cx=w*.68,cy=h*.36,ph=(t*.8)%1;
+      g.beginPath();g.arc(cx,cy,(8+26*ph)*k,0,2*Math.PI);
+      g.strokeStyle='rgba(255,219,132,'+(0.9*(1-ph))+')';g.lineWidth=2.4*k;g.stroke();
+      g.beginPath();g.arc(cx,cy,7*k,0,2*Math.PI);g.fillStyle='#ffdb84';g.fill();
+      g.strokeStyle='#062334';g.lineWidth=2*k;g.stroke();
+      g.beginPath();g.moveTo(cx,cy+7*k);g.lineTo(cx-6*k,cy+24*k);g.lineTo(cx+6*k,cy+24*k);g.closePath();
+      g.fillStyle='#ffdb84';g.fill();g.stroke();
+    }else if(kind==='panah-aliran'){
+      const y=h*.605;
+      for(let j=0;j<3;j++){
+        const x=w*(.22+.56*(((t*.16)+j/3)%1));
+        g.save();g.translate(x,y);g.scale(k,k);
+        artStroke(g,[[-13,-13],[4,0],[-13,13]],'#062334',8);
+        artStroke(g,[[-13,-13],[4,0],[-13,13]],gsMint,4);
+        g.restore();
+      }
+    }else if(kind==='rute-arc'){
+      const pts=[];
+      for(let j=0;j<=40;j++){
+        const q=j/40;
+        pts.push({x:w*(.16+.68*q),y:h*(.58-.24*q)-Math.sin(q*Math.PI)*h*.07});
+      }
+      gsArc(g,pts,k,gsGold,t,f);
+    }
+    g.restore();
+  });
 }
 function gsSupplement(g,sc,t,v,k){
   const {w,h}=v,style=layoutKind(sc);
